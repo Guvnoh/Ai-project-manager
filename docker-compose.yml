@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: aipm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aipm
+      POSTGRES_PASSWORD: aipm
+      POSTGRES_DB: aipm
+    ports:
+      - "5432:5432"
+    volumes:
+      - aipm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aipm -d aipm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aipm-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - aipm_redisdata:/data
+
+  minio:
+    image: minio/minio:latest
+    container_name: aipm-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - aipm_miniodata:/data
+
+  # Optional: run the API in Docker too (commented so local dev uses `npm run dev`)
+  # api:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/api/Dockerfile
+  #   env_file: .env
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_started
+  #   ports:
+  #     - "4000:4000"
+
+volumes:
+  aipm_pgdata:
+  aipm_redisdata:
+  aipm_miniodata:

@@ -1,0 +1,29 @@
+{
+  "name": "aipm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-Powered Project Operating System — Phase 1 (MVP)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:api": "npm run start:dev -w @aipm/api",
+    "dev:web": "npm run dev -w @aipm/web",
+    "build": "npm run build --workspaces --if-present",
+    "build:shared": "npm run build -w @aipm/shared",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "prisma:generate": "npm run prisma:generate -w @aipm/api",
+    "prisma:migrate": "npm run prisma:migrate -w @aipm/api",
+    "db:up": "docker compose up -d postgres redis minio",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3"
+  }
+}
