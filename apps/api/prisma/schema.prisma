@@ -20,10 +20,20 @@ enum ProjectStatus {
 }
 
 enum DocumentStatus {
+  PENDING
   UPLOADED
   PROCESSING
   INDEXED
   FAILED
+}
+
+enum DocumentCategory {
+  CONTRACT
+  DRAWING
+  REPORT
+  CORRESPONDENCE
+  FINANCIAL
+  OTHER
 }
 
 enum AiOutputType {
@@ -42,9 +52,11 @@ model User {
   emailVerified Boolean        @default(false)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
-  memberships   Membership[]
-  conversations Conversation[]
-  outputs       AiOutput[]
+  memberships        Membership[]
+  projectMemberships ProjectMember[]
+  conversations      Conversation[]
+  outputs            AiOutput[]
+  documents          Document[]
 
   @@map("users")
 }
@@ -83,7 +95,8 @@ model Project {
   status        ProjectStatus  @default(ACTIVE)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
-  organization  Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  organization  Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  members       ProjectMember[]
   documents     Document[]
   conversations Conversation[]
   outputs       AiOutput[]
@@ -92,19 +105,40 @@ model Project {
   @@map("projects")
 }
 
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  orgId     String
+  role      OrgRole  @default(MEMBER)
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@index([orgId])
+  @@map("project_members")
+}
+
 model Document {
-  id         String         @id @default(uuid())
-  projectId  String
-  orgId      String
-  filename   String
-  mimeType   String
-  sizeBytes  Int
-  storageKey String
-  status     DocumentStatus @default(UPLOADED)
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  project    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  chunks     DocumentChunk[]
+  id           String           @id @default(uuid())
+  projectId    String
+  orgId        String
+  filename     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String
+  category     DocumentCategory @default(OTHER)
+  version      Int              @default(1)
+  status       DocumentStatus   @default(PENDING)
+  uploadedById String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  uploadedBy   User?            @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  chunks       DocumentChunk[]
 
   @@index([projectId])
   @@index([orgId])

@@ -19,6 +19,10 @@ out/
 # Prisma
 apps/api/prisma/*.db
 
+# Local file storage (STORAGE_DRIVER=local)
+apps/api/.storage/
+.storage/
+
 # Logs
 logs/
 *.log

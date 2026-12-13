@@ -22,18 +22,24 @@ CREATE EXTENSION IF NOT EXISTS vector;
 --   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO aipm_app;
 
 ALTER TABLE "projects"         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_members"  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "documents"        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "document_chunks"  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "conversations"    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ai_outputs"       ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "projects"         FORCE ROW LEVEL SECURITY;
+ALTER TABLE "project_members"  FORCE ROW LEVEL SECURITY;
 ALTER TABLE "documents"        FORCE ROW LEVEL SECURITY;
 ALTER TABLE "document_chunks"  FORCE ROW LEVEL SECURITY;
 ALTER TABLE "conversations"    FORCE ROW LEVEL SECURITY;
 ALTER TABLE "ai_outputs"       FORCE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation ON "projects"
+  USING ("orgId" = current_setting('app.current_tenant', true)::uuid)
+  WITH CHECK ("orgId" = current_setting('app.current_tenant', true)::uuid);
+
+CREATE POLICY tenant_isolation ON "project_members"
   USING ("orgId" = current_setting('app.current_tenant', true)::uuid)
   WITH CHECK ("orgId" = current_setting('app.current_tenant', true)::uuid);
 

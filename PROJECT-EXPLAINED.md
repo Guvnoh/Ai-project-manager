@@ -256,41 +256,41 @@ Relations use `onDelete: Cascade` — delete an organization and its projects/do
 - Database schema (all the tables above)
 - Auth: register, login, refresh, `me` (bcrypt + JWT)
 - Organizations: create, list, list members, role-checked tenancy
+- **Projects: create/edit/archive/restore, project members, workspace isolation (tested)**
+- **Documents: presigned upload/download, categories, status lifecycle, delete (local storage driver; S3 driver via config)**
 - Prisma service with the `withTenant()` RLS helper
 - Next.js dashboard shell + API helper
 - Health endpoint for smoke-testing
 
 **Next milestones (the actual features):**
-1. **Projects module** — create/edit/archive workspaces
-2. **Documents** — secure upload to S3/MinIO (presigned URLs), categorization
-3. **Ingestion pipeline** — background worker: extract → chunk → embed → store
-4. **AI Assistant** — RAG Q&A with citations
-5. **AI Outputs** — editable generated registers
-6. **Dashboard** — real data, not placeholders
-7. **Hardening** — tests, security review, docs, deploy
+1. **Ingestion pipeline** — background worker: extract → chunk → embed → store
+2. **AI Assistant** — RAG Q&A with citations
+3. **AI Outputs** — editable generated registers
+4. **Dashboard** — real data, not placeholders
+5. **Hardening** — tests, security review, docs, deploy
 
 ---
 
 ## 11. How to run it locally
 
+The database is a **free cloud Postgres (Neon)** with pgvector, so you do **not** need Docker for it. The backend reads its env from **`apps/api/.env`** (that's the backend's working directory).
+
 ```bash
 # 1. Install dependencies (from repo root)
 npm install
 
-# 2. Set up environment
-copy .env.example .env      # Windows (bash: cp .env.example .env)
-#   then open .env and fill in the JWT secrets and any AI keys
+# 2. Environment (already created for this project)
+#    apps/api/.env holds DATABASE_URL (Neon), JWT secrets, etc.
+#    On a fresh machine: copy .env.example -> apps/api/.env and fill it in.
 
-# 3. Start the backing services (Postgres, Redis, MinIO)
-docker compose up -d        # requires Docker Desktop
-
-# 4. Create the database tables
+# 3. Enable pgvector + create the tables (one-time)
+#    (run from apps/api)
 npm run prisma:migrate
 
-# 5. Start the backend  → http://localhost:4000/api/health
+# 4. Start the backend  → http://localhost:4000/api/health
 npm run dev:api
 
-# 6. Start the frontend → http://localhost:3000   (in another terminal)
+# 5. Start the frontend → http://localhost:3000   (in another terminal)
 npm run dev:web
 ```
 
@@ -302,7 +302,7 @@ curl -X POST http://localhost:4000/api/auth/register \
 ```
 You'll get back `{ accessToken, refreshToken }`. Use the token as `Authorization: Bearer <accessToken>` on protected routes like `GET /api/organizations`.
 
-> Note: Docker must be installed first. If it isn't, you can't run Postgres/Redis/MinIO locally yet — that's a prerequisite.
+> Note: Postgres is cloud-hosted (Neon), so Docker is not required for the database. Docker/WSL is only relevant if you later want Redis and MinIO locally — and it's currently blocked on this machine by a broken Hyper-V component on the Windows Insider build. Redis isn't needed yet; file storage for Stage 3 will use a free S3-compatible host (e.g. Cloudflare R2).
 
 ---
 

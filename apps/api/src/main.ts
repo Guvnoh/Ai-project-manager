@@ -2,13 +2,27 @@ import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import * as express from 'express';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  app.use(
+    '/api/storage/upload',
+    express.raw({ type: '*/*', limit: '50mb' }),
+  );
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -17,8 +31,21 @@ async function bootstrap() {
     }),
   );
 
-  const origins = config.get<string>('WEB_ORIGIN')?.split(',') ?? true;
-  app.enableCors({ origin: origins, credentials: true });
+  const configuredOrigins =
+    config
+      .get<string>('WEB_ORIGIN')
+      ?.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean) ?? [];
+  if (configuredOrigins.length === 0) {
+    console.warn(
+      'WEB_ORIGIN is not set; allowing only http://localhost:3000 for CORS.',
+    );
+  }
+  app.enableCors({
+    origin: configuredOrigins.length ? configuredOrigins : ['http://localhost:3000'],
+    credentials: true,
+  });
 
   const port = config.get<number>('API_PORT') ?? 4000;
   await app.listen(port);
