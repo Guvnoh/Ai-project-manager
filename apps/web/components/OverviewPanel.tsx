@@ -177,7 +177,6 @@ export function OverviewPanel({
       {error ? (
         <Panel>
           <EmptyState
-            eyebrow="Connection"
             title="Could not load the project pulse"
             description={error}
             action={
@@ -210,7 +209,6 @@ export function OverviewPanel({
             <LoadingBlock />
           ) : recentDocuments.length === 0 ? (
             <EmptyState
-              eyebrow="Intake empty"
               title="No documents yet"
               description="Upload a contract, report, drawing register or correspondence file to begin indexing."
               action={
@@ -255,7 +253,6 @@ export function OverviewPanel({
             <LoadingBlock />
           ) : pipeline.length === 0 ? (
             <EmptyState
-              eyebrow="Pipeline clear"
               title={
                 documents.length
                   ? 'All documents indexed'
@@ -323,7 +320,6 @@ export function OverviewPanel({
             <LoadingBlock />
           ) : recentOutputs.length === 0 ? (
             <EmptyState
-              eyebrow="No drafts"
               title="Generate the first output"
               description="Summaries, WBS and registers can be drafted from indexed documents."
               action={
@@ -390,7 +386,6 @@ export function OverviewPanel({
             <LoadingBlock />
           ) : recentConversations.length === 0 ? (
             <EmptyState
-              eyebrow="No threads"
               title="Ask your first question"
               description="Try: what is the project scope, and which risks are recorded?"
               action={

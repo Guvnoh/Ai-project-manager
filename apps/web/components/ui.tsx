@@ -1,9 +1,14 @@
 'use client';
 
 import {
+  cloneElement,
+  isValidElement,
   useEffect,
+  useId,
+  useRef,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -24,7 +29,7 @@ const BUTTON_BASE =
   'inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-signal text-white hover:bg-[#c94b25] active:bg-[#b64120]',
+  primary: 'bg-signal-strong text-white hover:bg-[#b64120] active:bg-[#a83c1c]',
   secondary:
     'border border-line bg-surface text-ink hover:bg-paper-2 active:bg-paper-2',
   ghost: 'text-ink-soft hover:bg-paper-2 hover:text-ink',
@@ -154,12 +159,20 @@ export function Field({
   children: ReactNode;
   className?: string;
 }) {
+  const generatedId = useId();
+  const element = isValidElement(children)
+    ? (children as ReactElement<{ id?: string }>)
+    : null;
+  const id = htmlFor ?? element?.props.id ?? generatedId;
+  const control =
+    element && !element.props.id ? cloneElement(element, { id }) : children;
+
   return (
     <div className={cx('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="label-mono block text-muted">
+      <label htmlFor={id} className="label-mono block text-muted">
         {label}
       </label>
-      {children}
+      {control}
       {hint ? <p className="text-[11.5px] text-muted">{hint}</p> : null}
     </div>
   );
@@ -294,13 +307,11 @@ export function Spinner({
 }
 
 export function EmptyState({
-  eyebrow,
   title,
   description,
   action,
   className,
 }: {
-  eyebrow?: string;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -321,15 +332,83 @@ export function EmptyState({
           {description}
         </p>
       ) : null}
-      {eyebrow ? <p className="label-mono text-muted">{eyebrow}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }
 
+export function useDialogBehavior(open: boolean, onClose: () => void) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusables = () =>
+      panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((element) => element.offsetParent !== null)
+        : [];
+
+    const initial =
+      panel?.querySelector<HTMLElement>(
+        '[data-autofocus], input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      ) ?? focusables()[0];
+    const frame = window.requestAnimationFrame(() => initial?.focus());
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const items = focusables();
+      if (!panel || items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+
+      if (!panel.contains(active)) {
+        event.preventDefault();
+        first.focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, [open]);
+
+  return panelRef;
+}
+
 export function Modal({
   open,
-  eyebrow,
   title,
   description,
   onClose,
@@ -337,21 +416,13 @@ export function Modal({
   footer,
 }: {
   open: boolean;
-  eyebrow?: string;
   title: string;
   description?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const panelRef = useDialogBehavior(open, onClose);
 
   if (!open) return null;
 
@@ -367,15 +438,16 @@ export function Modal({
         style={{ backgroundColor: 'rgba(21, 23, 26, 0.55)' }}
         onClick={onClose}
       />
-      <div className="animate-rise relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lift">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="animate-rise relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-panel border border-line bg-surface p-5 shadow-lift"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-[17px] font-semibold tracking-tight">
               {title}
             </h2>
-            {eyebrow ? (
-              <p className="label-mono mt-1 text-muted">{eyebrow}</p>
-            ) : null}
             {description ? (
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
                 {description}
@@ -414,14 +486,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
+  const panelRef = useDialogBehavior(open, onCancel);
 
   if (!open) return null;
 
@@ -437,7 +502,11 @@ export function ConfirmDialog({
         style={{ backgroundColor: 'rgba(21, 23, 26, 0.55)' }}
         onClick={onCancel}
       />
-      <div className="animate-rise relative w-full max-w-md rounded-panel border border-line bg-surface p-5 shadow-lift">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="animate-rise relative w-full max-w-md rounded-panel border border-line bg-surface p-5 shadow-lift"
+      >
         <h2 className="font-display text-[17px] font-semibold tracking-tight">
           {title}
         </h2>

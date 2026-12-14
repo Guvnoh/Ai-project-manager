@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, clearTokens, describeError, hasSession, setTokens } from './api';
+import { api, describeError } from './api';
 import type { AuthUser } from './types';
 
 interface AuthContextValue {
@@ -33,15 +33,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
-      if (!hasSession()) {
-        setLoading(false);
-        return;
-      }
       try {
-        const me = await api.me();
-        if (!cancelled) setUser(me);
+        let session = await api.session();
+        if (!session.user && session.hasRefresh) {
+          try {
+            await api.refresh();
+            session = await api.session();
+          } catch {
+            session = { user: null, hasRefresh: false };
+          }
+        }
+        if (!cancelled) setUser(session.user);
       } catch {
-        clearTokens();
         if (!cancelled) setUser(null);
       } finally {
         if (!cancelled) setLoading(false);
@@ -54,28 +57,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const tokens = await api.login({ email, password });
-    setTokens(tokens);
-    try {
-      const me = await api.me();
-      setUser(me);
-    } catch (error) {
-      clearTokens();
-      throw error;
-    }
+    const { user } = await api.login({ email, password });
+    setUser(user);
   }, []);
 
   const register = useCallback(
     async (fullName: string, email: string, password: string) => {
-      const tokens = await api.register({ fullName, email, password });
-      setTokens(tokens);
-      try {
-        const me = await api.me();
-        setUser(me);
-      } catch (error) {
-        clearTokens();
-        throw error;
-      }
+      const { user } = await api.register({ fullName, email, password });
+      setUser(user);
     },
     [],
   );
@@ -84,9 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } catch {
-      // Token cleanup still happens locally.
+      // The local session is cleared even if the request fails.
     }
-    clearTokens();
     setUser(null);
   }, []);
 

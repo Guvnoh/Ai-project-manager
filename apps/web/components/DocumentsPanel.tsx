@@ -489,7 +489,6 @@ export function DocumentsPanel() {
 
         {error ? (
           <EmptyState
-            eyebrow="Connection"
             title="Could not load documents"
             description={error}
             action={
@@ -504,7 +503,6 @@ export function DocumentsPanel() {
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState
-            eyebrow={documents.length ? 'Filtered' : 'Register empty'}
             title={
               documents.length
                 ? 'No documents match these filters'

@@ -15,6 +15,7 @@
   --signal: #e2582e;
   --signal-ink: #7a2a12;
   --signal-soft: #f9e3da;
+  --signal-strong: #c94b25;
   --teal: #0b6a5c;
   --teal-soft: #dcefe9;
   --amber: #8a5206;
@@ -45,7 +46,7 @@ body {
 }
 
 ::selection {
-  background: var(--signal);
+  background: var(--signal-strong);
   color: #fff8f4;
 }
 

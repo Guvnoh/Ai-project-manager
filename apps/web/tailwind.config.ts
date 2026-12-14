@@ -1,6 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
+  future: { hoverOnlyWhenSupported: true },
   content: [
     './app/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
@@ -26,6 +27,7 @@ const config: Config = {
           ink: 'var(--signal-ink)',
           soft: 'var(--signal-soft)',
         },
+        'signal-strong': 'var(--signal-strong)',
         teal: {
           DEFAULT: 'var(--teal)',
           soft: 'var(--teal-soft)',

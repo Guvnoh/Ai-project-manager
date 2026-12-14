@@ -42,10 +42,34 @@ async function bootstrap() {
       'WEB_ORIGIN is not set; allowing only http://localhost:3000 for CORS.',
     );
   }
+  const allowedOrigins = configuredOrigins.length
+    ? configuredOrigins
+    : ['http://localhost:3000'];
   app.enableCors({
-    origin: configuredOrigins.length ? configuredOrigins : ['http://localhost:3000'],
+    origin: allowedOrigins,
     credentials: true,
   });
+  app.use(
+    (
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        next();
+        return;
+      }
+      const origin = req.headers.origin;
+      if (origin && !allowedOrigins.includes(origin)) {
+        res.status(403).json({
+          statusCode: 403,
+          message: 'Request origin is not allowed',
+        });
+        return;
+      }
+      next();
+    },
+  );
 
   const port = config.get<number>('API_PORT') ?? 4000;
   await app.listen(port);

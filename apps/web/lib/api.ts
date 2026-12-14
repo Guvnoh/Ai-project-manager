@@ -1,7 +1,6 @@
 import type {
   AiOutput,
   AssistantResult,
-  AuthTokens,
   AuthUser,
   ChatMessage,
   Conversation,
@@ -19,62 +18,23 @@ import type {
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
-const ACCESS_KEY = 'aipm.accessToken';
-const REFRESH_KEY = 'aipm.refreshToken';
-
 export interface ApiError extends Error {
   status: number;
-}
-
-function hasWindow(): boolean {
-  return typeof window !== 'undefined';
-}
-
-export function getAccessToken(): string | null {
-  return hasWindow() ? window.localStorage.getItem(ACCESS_KEY) : null;
-}
-
-export function getRefreshToken(): string | null {
-  return hasWindow() ? window.localStorage.getItem(REFRESH_KEY) : null;
-}
-
-export function setTokens(tokens: AuthTokens): void {
-  if (!hasWindow()) return;
-  window.localStorage.setItem(ACCESS_KEY, tokens.accessToken);
-  window.localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
-}
-
-export function clearTokens(): void {
-  if (!hasWindow()) return;
-  window.localStorage.removeItem(ACCESS_KEY);
-  window.localStorage.removeItem(REFRESH_KEY);
-}
-
-export function hasSession(): boolean {
-  return Boolean(getAccessToken() || getRefreshToken());
 }
 
 let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshSession(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
     try {
       const response = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+        cache: 'no-store',
       });
-      if (!response.ok) {
-        clearTokens();
-        return false;
-      }
-      const tokens = (await response.json()) as AuthTokens;
-      setTokens(tokens);
-      return true;
+      return response.ok;
     } catch {
       return false;
     } finally {
@@ -106,15 +66,13 @@ async function request<T>(
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const token = getAccessToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
       headers,
       cache: 'no-store',
+      credentials: 'include',
     });
   } catch {
     throw makeError(0, 'Cannot reach the API. Is the server running?');
@@ -187,15 +145,19 @@ export async function uploadToPresigned(
 
 export const api = {
   register: (dto: { email: string; password: string; fullName: string }) =>
-    request<AuthTokens>('/auth/register', {
+    request<{ user: AuthUser }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(dto),
     }),
   login: (dto: { email: string; password: string }) =>
-    request<AuthTokens>('/auth/login', {
+    request<{ user: AuthUser }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(dto),
     }),
+  session: () =>
+    request<{ user: AuthUser | null; hasRefresh: boolean }>('/auth/session'),
+  refresh: () =>
+    request<{ success: boolean }>('/auth/refresh', { method: 'POST' }, false),
   me: () => request<AuthUser>('/auth/me'),
   logout: () =>
     request<{ success: boolean }>('/auth/logout', { method: 'POST' }),

@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { UsersService } from '../users/users.service';
-import { JwtPayload } from './auth.types';
+import { AuthUser, JwtPayload } from './auth.types';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -30,7 +30,8 @@ export class AuthService {
       passwordHash,
       fullName: dto.fullName,
     });
-    return this.issueTokens(user.id, user.email);
+    const tokens = await this.issueTokens(user.id, user.email);
+    return { ...tokens, user: this.toAuthUser(user) };
   }
 
   async login(dto: LoginDto) {
@@ -42,7 +43,8 @@ export class AuthService {
     if (!valid) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    return this.issueTokens(user.id, user.email);
+    const tokens = await this.issueTokens(user.id, user.email);
+    return { ...tokens, user: this.toAuthUser(user) };
   }
 
   async refresh(refreshToken: string) {
@@ -54,6 +56,20 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
+  }
+
+  private toAuthUser(user: {
+    id: string;
+    email: string;
+    fullName: string;
+    emailVerified: boolean;
+  }): AuthUser {
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      emailVerified: user.emailVerified,
+    };
   }
 
   private async issueTokens(userId: string, email: string) {

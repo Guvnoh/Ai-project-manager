@@ -1,6 +1,6 @@
 # Project Progress — AI Project Operating System (Phase 1 MVP)
 
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 **Current milestone:** M8 (Hardening & deliverables) **in progress**
 
 This is the living progress tracker for the build. It is updated every time a milestone is reached.
@@ -50,7 +50,7 @@ This is the living progress tracker for the build. It is updated every time a mi
 | M5 | AI assistant (RAG + citations) | ✅ Done | Retrieval, citations, conversations, extractive fallback |
 | M6 | AI generated outputs | ✅ Done | Summary, WBS, activity/milestone/risk registers (editable) |
 | M7 | Dashboard (real data) | ✅ Done | Next.js app wired end-to-end; live UI E2E passes |
-| M8 | Hardening & deliverables | 🟡 In progress | Web lint/tests + security headers done; review/deploy/docs remain |
+| M8 | Hardening & deliverables | 🟡 In progress | Web lint/tests, security headers, rate limits, and accessibility polish done; review/deploy/docs remain |
 
 ---
 
@@ -125,7 +125,11 @@ This is the living progress tracker for the build. It is updated every time a mi
 - **HTTP hardening:** Next sends `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and COOP headers and hides `X-Powered-By`; API uses Helmet (CSP off for JSON, CORP cross-origin for signed downloads) and CORS now defaults to `http://localhost:3000` instead of reflecting any origin.
 - **Rate limiting:** global throttler at 120 requests/minute per IP, with stricter limits on `auth/register` and `auth/login` (10/min) and `auth/refresh` (30/min); responses expose `X-RateLimit-*` headers.
 - **Audit snapshot:** 34 advisories (27 moderate, 7 high, 0 critical). High items are tooling/build-time except `exceljs → unzipper`; details and deferred-major-upgrade rationale are in Known issues.
-- **Re-verified:** full UI-only E2E passes with headers + restricted CORS (upload, ingest, assistant, outputs); web/API build and lint clean; security headers present and unexpected origins receive no CORS grant.
+- **Accessibility polish:** axe-core (WCAG 2 A/AA) now reports zero violations on overview/outputs at desktop and mobile. Added `--signal-strong` so primary buttons and avatars meet 4.5:1, removed double-dimmed inactive nav, associated every `Field` label with its control, named icon-only Upload/Ask actions, and added a 44px toast dismiss. Dialogs and the mobile drawer now trap focus, focus the first control, lock background scroll, restore focus, and close on Escape; redundant modal/empty-state eyebrows removed.
+- **Interaction polish:** drafts rail is sticky on desktop, hover styling is gated behind `hoverOnlyWhenSupported`, and the evidence pass confirms no horizontal overflow at 1440/1024/768/390.
+- **Database resilience:** Prisma now warms the Neon connection at boot (5 attempts with backoff) and retries transient connection errors (P1001/P1002/P1017/P2024) up to twice at query level; P1017 retries reads only to avoid duplicate writes. This fixes the intermittent P1001 login failure after Neon idles.
+- **Cookie auth:** access/refresh JWTs now live in `HttpOnly`, `SameSite=Lax` cookies (access path `/api`, refresh path `/api/auth`, `Secure` in production). Added `/auth/session`, cookie-based refresh/logout, removed web `localStorage` token storage and `Authorization` headers, and enforce the CORS allowlist on unsafe method origins. Web now restores a session by refreshing an expired access cookie.
+- **Re-verified:** full UI-only E2E passes with headers + restricted CORS (upload, ingest, assistant, outputs); cookie auth verified in Edge (login → reload → access-cookie removal/refresh → logout) with zero console errors; 72 tests, lint/typecheck/build clean.
 
 ---
 
@@ -197,9 +201,9 @@ npm run build         # api + web
 - 🟡 **Offline answers are extractive** — without a chat key the assistant returns verbatim top excerpts (with citations), not generated prose. Set a key for conversational answers; if the chat call fails it falls back to extractive.
 - 🟡 **Offline outputs are scaffolds** — registers/WBS use sensible templates plus grounded sources; set a chat key for document-specific structured content (`generatedBy` flips to `openai`).
 - 🟡 **Conversations are private per user** — other project members cannot see them (revisit for team-shared history).
-- ⚠️ **Neon cold starts:** append `&connect_timeout=30&pool_timeout=45` to `DATABASE_URL`; do **not** use `channel_binding=require` (causes Prisma `P1001`).
+- ⚠️ **Neon cold starts:** append `&connect_timeout=30&pool_timeout=45` to `DATABASE_URL`; do **not** use `channel_binding=require` (causes Prisma `P1001`). The API warms the connection at boot and retries transient errors, so the first request after idle may pause briefly but should not 500.
 - 🟡 **Legacy formats & OCR not supported yet** — `.doc`/`.xls` and images fail ingestion with a clear error.
-- 🟡 **Tokens are stored in `localStorage`** (`aipm.accessToken`/`aipm.refreshToken`) with refresh-on-401; no CSP/nonce yet. Harden in M8.
+- 🟡 **Auth cookies are `HttpOnly` + `SameSite=Lax`** with refresh-on-401 and a session bootstrap; `Secure` is enabled when `NODE_ENV=production`. No CSP/nonce yet, and RLS still needs a dedicated non-owner DB role.
 - 🟡 **Document status is polled every 2.5s** while anything is pending; no realtime push.
 - 🟡 **No organization invite endpoint**, so member-management UI is omitted; project member APIs exist for existing org users.
 - 🟡 **Long assistant questions/titles truncate** in the conversation list and mobile selector; full text appears in the thread.
@@ -233,6 +237,9 @@ When a milestone completes, update this file:
 
 ## Changelog
 
+- **2026-12-14 - HttpOnly cookie auth.** Moved browser sessions out of `localStorage`: login/register/refresh now set `HttpOnly`, `SameSite=Lax` access and refresh cookies (`Secure` in production), `/auth/session` bootstraps without a 401 for logged-out visitors, and logout clears both cookies. Added an origin allowlist check for unsafe methods and a web refresh flow for an expired access cookie. Verified login → reload → refresh → logout in Edge with no auth keys in storage and zero console errors; 72 tests, lint/typecheck/build clean.
+- **2026-12-14 - Neon connection resilience.** Added a startup database warm-up with backoff and query-level retries for transient Prisma connection errors (P1001/P1002/P1017/P2024), fixing intermittent P1001 failures on the first login after Neon idles. Retried writes only for connection-refused/timeout codes; P1017 retries reads only. API build/lint/59 tests pass; demo login verified end-to-end.
+- **2026-12-14 - Accessibility & interaction polish.** Ran an evidence pass (axe-core at 1440/390, focus traces, overflow checks) and fixed the observed issues: added --signal-strong for AA-contrast primary actions, removed double-dimmed inactive nav, associated all field labels, named icon-only actions, and added a focus-trapped/scroll-locked dialog and drawer with Escape and focus restore. Removed fluff eyebrows, made the drafts rail sticky, gated hover styles, and enlarged the toast dismiss target. Zero axe violations, no overflow at 1440/1024/768/390, full UI E2E re-passed with zero console errors; lint/typecheck/72 tests/build clean.
 - **2026-12-13 — M8 hardening started.** Web now has ESLint 9 (flat config) and Vitest (13 tests, 72 total); added Next.js security headers, Helmet on the API, restricted CORS to `WEB_ORIGIN` (default localhost), and IP rate limiting (global + stricter auth routes). Reviewed `npm audit` (34 advisories, 7 high; tooling/build-time except exceljs/unzipper) and documented mitigations/deferred major upgrades. Full UI E2E re-passed with headers, CORS, and throttling in place.
 - **2026-12-13 — M7 Dashboard complete.** Next.js 15 app wired end-to-end: auth + onboarding, organization/project workspace, overview metrics, document upload/status/filters/actions, grounded assistant with citations and conversations, and five editable output types. Added `PRODUCT.md`/`DESIGN.md`, responsive 1440/390 layouts, toast system, dirty-output discard guard, and favicon. Live verification caught and fixed missing Tailwind `lib/` scan (invisible toast), mobile overflow, low-contrast tokens, and small touch targets. Full UI-only E2E passed (register → org → project → upload → index → ask → generate → edit/save) with zero console errors; build clean at 125 kB first load; 59 API tests still pass.
 - **2026-12-13 — M6 AI outputs complete.** Grounded generation for Summary, WBS, Activity/Milestone/Risk registers; JSON-schema chat prompts with automatic scaffold fallback; editable JSON content persisted in `ai_outputs`; generate/list/filter/get/patch/delete endpoints with member+ write access. 59 tests; live E2E generated all five types, filtered, edited, and deleted.

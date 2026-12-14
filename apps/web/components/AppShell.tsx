@@ -41,6 +41,7 @@ import {
   Spinner,
   Textarea,
   cx,
+  useDialogBehavior,
 } from './ui';
 
 const NAV_ICONS = {
@@ -68,6 +69,7 @@ export function AppShell() {
   const [orgDialog, setOrgDialog] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const drawerRef = useDialogBehavior(mobileOpen, () => setMobileOpen(false));
 
   const signOut = async () => {
     setSigningOut(true);
@@ -173,12 +175,17 @@ export function AppShell() {
                 <Button
                   variant="secondary"
                   size="sm"
+                  aria-label="Upload documents"
                   onClick={() => setView('documents')}
                 >
                   <IconUpload width={14} height={14} />
                   <span className="hidden sm:inline">Upload</span>
                 </Button>
-                <Button size="sm" onClick={() => setView('assistant')}>
+                <Button
+                  size="sm"
+                  aria-label="Ask the assistant"
+                  onClick={() => setView('assistant')}
+                >
                   <IconSparkle width={14} height={14} />
                   <span className="hidden sm:inline">Ask</span>
                 </Button>
@@ -205,7 +212,6 @@ export function AppShell() {
             <div className="flex min-h-[60vh] items-center justify-center">
               <Panel className="w-full max-w-lg">
                 <EmptyState
-                  eyebrow="Step 02 / 03"
                   title="Create the first project"
                   description={`${organization?.name ?? 'This organization'} is ready. Projects keep documents, conversations and outputs isolated.`}
                   action={
@@ -227,7 +233,14 @@ export function AppShell() {
             className="absolute inset-0 bg-black/60"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="animate-fade absolute inset-y-0 left-0 flex w-[86%] max-w-[300px] flex-col bg-ink shadow-lift">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workspace navigation"
+            tabIndex={-1}
+            className="animate-fade absolute inset-y-0 left-0 flex w-[86%] max-w-[300px] flex-col bg-ink shadow-lift"
+          >
             {sidebar}
           </div>
         </div>
@@ -235,7 +248,6 @@ export function AppShell() {
 
       <Modal
         open={orgDialog}
-        eyebrow="Workspace"
         title="New organization"
         description="Organizations isolate projects, members and document access."
         onClose={() => setOrgDialog(false)}
@@ -245,7 +257,6 @@ export function AppShell() {
 
       <Modal
         open={projectDialog}
-        eyebrow="Workspace"
         title="New project"
         description="A project holds one document set, its assistant threads and outputs."
         onClose={() => setProjectDialog(false)}
@@ -784,7 +795,7 @@ function SidebarContent({
                   'relative flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors',
                   active
                     ? 'bg-white/10 text-paper'
-                    : 'text-paper opacity-60 hover:bg-white/5 hover:opacity-100',
+                    : 'text-paper hover:bg-white/5',
                 )}
               >
                 {active ? (
@@ -807,7 +818,7 @@ function SidebarContent({
 
       <div className="border-t border-white/10 px-3 py-3">
         <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-signal text-[11px] font-semibold text-white">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-signal-strong text-[11px] font-semibold text-white">
             {initials(user?.fullName)}
           </span>
           <div className="min-w-0 flex-1">

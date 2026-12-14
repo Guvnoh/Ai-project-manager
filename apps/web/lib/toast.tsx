@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { IconX } from '@/components/icons';
 
 type ToastKind = 'success' | 'error' | 'info';
 
@@ -79,10 +80,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => remove(item.id)}
-              className="px-2.5 text-muted transition-colors hover:text-ink"
+              className="grid h-11 w-11 shrink-0 place-items-center text-muted transition-colors hover:text-ink"
               aria-label="Dismiss notification"
             >
-              ×
+              <IconX width={14} height={14} />
             </button>
           </div>
         ))}

@@ -270,7 +270,6 @@ export function OutputsPanel() {
       {error ? (
         <Panel>
           <EmptyState
-            eyebrow="Connection"
             title="Could not load outputs"
             description={error}
             action={
@@ -283,7 +282,7 @@ export function OutputsPanel() {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <Panel className="h-fit overflow-hidden">
+        <Panel className="h-fit overflow-hidden lg:sticky lg:top-[72px]">
           <PanelHeader
             title={
               <span className="flex items-center gap-2">
@@ -297,7 +296,6 @@ export function OutputsPanel() {
             </div>
           ) : outputs.length === 0 ? (
             <EmptyState
-              eyebrow="Nothing yet"
               title="No drafts generated"
               description="Pick an output above once documents are indexed."
             />
@@ -354,7 +352,6 @@ export function OutputsPanel() {
         <Panel className="overflow-hidden">
           {!selected || !draft ? (
             <EmptyState
-              eyebrow="Editor"
               title="Nothing selected"
               description="Generate a draft above, or select an existing one from the library."
             />

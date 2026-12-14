@@ -27,11 +27,6 @@ export interface AuthUser {
   emailVerified: boolean;
 }
 
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-}
-
 export interface Organization {
   id: string;
   name: string;

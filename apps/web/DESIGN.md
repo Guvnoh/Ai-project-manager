@@ -17,7 +17,8 @@ CSS variables in `app/globals.css`; exposed through Tailwind.
 | `--ink-soft` | `#2B2F34` | secondary ink |
 | `--muted` | `#63666B` | secondary text |
 | `--line` | `#D9D2C3` | hairlines |
-| `--signal` | `#E2582E` | primary action / active |
+| `--signal` | `#E2582E` | accent / active indicator |
+| `--signal-strong` | `#C94B25` | primary action surface (AA with white text) |
 | `--signal-ink` | `#7A2A12` | text on signal tints |
 | `--teal` | `#0B6A5C` | indexed / success |
 | `--amber` | `#8A5206` | pending / processing |
@@ -34,12 +35,12 @@ Radii: 6px controls, 10px panels, 999px pills. Shadows: one soft shadow max, mos
 - **Sidebar:** ink panel, thin right border, org + project selectors, nav items with a 3px signal bar when active, user footer.
 - **Topbar:** organization/project crumb, view title, role chip, Upload and Ask actions.
 - **Panels:** `--surface`, 1px `--line`, 10px radius. Title leads; mono meta sits beside or beneath it.
-- **Buttons:** primary = signal bg + paper text; secondary = surface + hairline; ghost = transparent. Focus ring: 2px signal at 2px offset.
+- **Buttons:** primary = --signal-strong bg + white text (AA); secondary = surface + hairline; ghost = transparent. Focus ring: 2px signal at 2px offset.
 - **Inputs/textarea/select:** paper-2 fill, hairline, signal focus ring, no heavy shadows.
 - **Status pills:** dot + uppercase mono label; PENDING amber, UPLOADED slate, PROCESSING signal, INDEXED teal, FAILED danger.
 - **Tables:** hairline row rules, hover paper-2, mono numeric columns.
 - **Citations:** numbered chips; expanding shows filename + snippet + similarity.
-- **Empty states:** title first, optional mono meta label beneath, one clear action.
+- **Empty states:** title first, optional description, one clear action. No eyebrow or meta kicker.
 - **Toasts:** neutral surface, tone dot, message, dismiss; bottom-right (centered on mobile). Never a colored side bar.
 
 ## Composition rules
@@ -60,6 +61,7 @@ Direct, professional, unhyped. "Upload a document", "Indexed", "No outputs yet".
 - Touch targets ≥40px; no hover-only actions.
 
 ## Accessibility
-- Visible focus everywhere; semantic buttons; labelled inputs.
+- Visible focus everywhere; semantic buttons; every field labelled; icon-only actions named.
 - Body text contrast ≥ 4.5:1; status conveyed by text + dot, not color alone.
 - `aria-live` for toasts and processing updates; keyboard-closable drawer.
+- Dialogs and the mobile drawer trap focus, focus the first control, lock background scroll, restore the trigger on close, and close on Escape.
