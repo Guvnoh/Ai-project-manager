@@ -135,10 +135,17 @@ export class AuthController {
   }
 
   private cookieBase(): CookieOptions {
+    const configured = this.config.get<string>('COOKIE_SAME_SITE')?.toLowerCase();
+    const sameSite: CookieOptions['sameSite'] =
+      configured === 'none' || configured === 'strict' || configured === 'lax'
+        ? configured
+        : 'lax';
     return {
       httpOnly: true,
-      sameSite: 'lax',
-      secure: this.config.get<string>('NODE_ENV') === 'production',
+      sameSite,
+      secure:
+        sameSite === 'none' ||
+        this.config.get<string>('NODE_ENV') === 'production',
     };
   }
 }
