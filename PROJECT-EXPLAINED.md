@@ -1,340 +1,188 @@
-# The Project, Explained Simply
 
-*A plain-language guide for someone coming from Android and web development.*
+1. Which stack would you recommend, frontend and backend, and why?
 
----
+My starting point is to keep things simple: one programming language across the project, one trusted database, and as few separate pieces to run as possible for a first version.
 
-## 1. The one-sentence version
+The frontend: Next.js with TypeScript and Tailwind CSS. Next.js is a modern website framework that loads fast and lets pages update without a full refresh. TypeScript helps us catch mistakes before they reach users. Tailwind is a styling tool that keeps the look consistent across every screen.
 
-We are building a website where a project team can **upload their project documents** (PDFs, Word files, spreadsheets, images), and an **AI reads them** so it can **answer questions using only those documents** and **generate drafts** like project summaries, work breakdown structures (WBS), risk registers, and so on.
+The backend: NestJS. It handles logins, files, projects, and AI calls. It uses the same language as the frontend, so one team can work on both, and it keeps the code split into clear, separate sections.
 
-Think of it as **"ChatGPT, but locked inside a company's project folder, and it shows its sources."**
+The database: PostgreSQL, with an add-on that lets us search text by meaning rather than just exact words. Using one database for both normal records and this kind of search means fewer systems to manage.
 
----
 
-## 2. The big picture (and why it's called an "Operating System")
+Database tool: Prisma, Keeps the database structure in step with the code and makes changes easy to review.
+| File storage | Secure cloud storage, like Amazon S3 or Cloudflare R2 | Files live in storage built for files, not on the application servers. |
+| Slow background work | A job queue, such as Redis with BullMQ | Reading and indexing large documents takes time, so it runs in the background instead of making the page wait. |
+| AI | Any major provider, such as OpenAI, Microsoft's Azure OpenAI, or Anthropic | We can switch providers without rewriting the product. |
+| Login | Safe session cookies and scrambled passwords | Users stay logged in securely, and passwords are never stored in plain text. |
+| Hosting | Standard cloud setup built from scripts | The environment can be rebuilt the same way every time. |
+| Monitoring | Logs, error reports, and alerts | Problems show up early instead of being discovered by users. |
 
-A normal project management app (Asana, MS Project) stores **structured data**: tasks, dates, dependencies — you type it in by hand.
-
-This product starts from the opposite end: project knowledge already lives inside **documents** (contracts, reports, schedules, drawings, emails exported to PDF). The platform's job is to **read those documents, understand them, and turn them into structured, useful project intelligence**.
-
-```
- Documents  ──►  AI reads & understands  ──►  Answers + generated registers
- (messy)          (extract, index)             (clean, editable)
-```
-
-The "Operating System" phrasing just means: **it's a base platform** that later gets more modules bolted on (cost, procurement, BIM, Primavera integration, mobile apps…). Phase 1 only builds the **foundation (MVP)**.
+One question worth answering directly: should this be split into many small services from day one? No. That adds cost and complexity before there's any benefit. One well-organised application, with clear internal walls, gives us the same room to grow. If a heavy piece such as document processing ever needs to run on its own, we can lift it out later.
 
 ---
 
-## 3. Coming from Android: how the pieces map to what you know
-
-If you've built an Android app, you probably had:
-
-- An **app UI** (Activities/Compose screens)
-- A **backend/API** (Retrofit calls to a server)
-- A **database** (Room / SQLite)
-- **Auth** (Firebase Auth or tokens)
-- **File uploads** (to some cloud storage)
-
-This project is exactly that shape, but the "app" is a **web app** and the "backend" is bigger because the AI work lives there.
+2. How do you keep the architecture scalable as modules and users grow?
 
-| Concept you know (Android) | In this project |
-|---|---|
-| Jetpack Compose / XML screens | **Next.js (React)** web frontend |
-| Retrofit + REST API | A **REST API** built with **NestJS** |
-| Room (SQLite ORM) | **Prisma ORM** over **PostgreSQL** |
-| Hilt / Dagger (dependency injection) | **NestJS Dependency Injection** (built in) |
-| Firebase Auth token | **JWT** access + refresh tokens |
-| Internal storage / cloud bucket | **S3-compatible object storage** (MinIO locally) |
-| WorkManager (background jobs) | **Redis + a job queue** (for slow document processing) |
-| Room migrations | **Prisma migrations** |
+Several things work together.
 
-**Key idea:** the frontend (Next.js) and the backend (NestJS) are **two separate programs** that talk over HTTP/JSON — just like your Android app talking to its API. The frontend never touches the database directly.
+Each part of the system has one job: logins, companies, projects, documents, document reading, AI, and generated outputs. Each part talks to the others through clear boundaries which makes it safe to change one area without breaking another.
 
----
+The API is the product's front door. Every feature is reached through one documented set of rules, so the website, a future mobile app, or a client's own system can all use the same door (API). That's already how the demo is built.
 
-## 4. The tech stack, and *why* each part exists
+The application keeps no memory of its own between requests. Logins are carried in secure tokens, files sit in cloud storage, slow work goes to a queue, and the database is separate. That means we can run as many copies of the application as needed behind a standard traffic distributor.
 
-You don't need to memorize this, but here's what each tool does in plain terms.
+Anything slow is handed off. When someone uploads a document, the reading and indexing happens in the background while the screen shows progress.
 
-### Frontend — Next.js + React + Tailwind
-- **Next.js** is a framework around **React** (a UI library). If you know web dev, this is familiar territory. It gives us routing, server-side rendering (fast first load), and a good developer experience.
-- **Tailwind** is a styling system where you write utility classes (`p-4`, `text-sm`) instead of separate CSS files. Fast to build consistent UIs.
-- It's **responsive**, so it works on phones too — no separate Android app needed for the MVP.
+Every AI and document search is limited to one project, so one very large customer can't slow down another.
 
-### Backend — NestJS (TypeScript)
-- A **backend framework** for Node.js. If Android made you think in layers (UI → ViewModel → Repository → DataSource), NestJS pushes a similar clean structure: **modules → controllers → services → data access**.
-- It has **dependency injection** built in (like Hilt/Dagger). Instead of `new SomeService()`, you declare dependencies and the framework wires them.
-- Why TypeScript? So the **frontend and backend share one language**, and the backend has strong types (like Kotlin's type safety).
+Finally, the storage, AI, and background-work pieces all sit behind simple interfaces. Changing a storage provider or an AI provider becomes a settings change, not a rewrite. And because document processing is already separate from the main request flow, it's the easiest part to move out first if it ever becomes busy.
 
-### Database — PostgreSQL + pgvector
-- **PostgreSQL** ("Postgres") is a serious relational database — the server equivalent of Room/SQLite, but built for many users, backups, security, and scale.
-- **pgvector** is a Postgres extension that lets us store **vectors** (lists of numbers) and search them by **similarity**. This is how the AI finds the most relevant document chunks. (More on this in Section 6.)
 
-### ORM — Prisma
-- **Prisma** is the "Room of the backend." You define your tables in a schema file, and Prisma generates type-safe code to read/write them.
-- Instead of hand-writing SQL, you write `prisma.user.findUnique(...)` and get compile-time checking — much like Room's `@Query` DAOs but even more type-safe.
+3. Multi-company platform: how do you guarantee complete isolation?
 
-### Storage — S3 / MinIO
-- Uploaded files (PDFs, images, etc.) are **not** stored in the database. They go into **object storage** (like a cloud bucket).
-- **MinIO** is a local, self-hosted bucket that behaves like **AWS S3**. Same code works locally and in the cloud.
+Isolation is enforced in several layers, because any single layer can fail.
 
-### Cache & queue — Redis
-- **Redis** is a super-fast in-memory store. We use it for **background job queues**.
-- Why? Reading and indexing a 200-page PDF can take 30+ seconds. You don't make the user wait on an HTTP request for that. Instead: the upload returns immediately, a **worker** processes the file in the background, and the UI shows "Processing…" then "Done." (Same mental model as WorkManager jobs.)
+First, every record belongs to a company and a project. There is no accidental "see everything" query. The demo does this for projects, documents, document text, conversations, generated outputs, and team memberships.
 
-### AI — provider-agnostic LLM + embeddings
-- The "AI" is a **Large Language Model (LLM)** like OpenAI's models.
-- We hide the provider behind our own layer, so we can **swap vendors** (OpenAI, Azure OpenAI, Anthropic) without rewriting features. No lock-in.
+Second, access is checked from the top down. A request for a project first confirms that the person belongs to the company that owns it. A request from another company comes back as "not found." That check is already in place.
 
-### Auth — JWT
-- **JWT (JSON Web Token)** is a signed token the client holds after login. It's the same idea as a Firebase ID token: send it in the `Authorization` header, the server verifies it and knows who you are.
-- We issue a short-lived **access token** and a longer-lived **refresh token**.
+Third, the database itself gets a guardrail in production. The application connects with a restricted account, and the database enforces which company's rows it may touch. Even a bug in the application then can't reach another company's data. The template for this is in the demo; switching it on with the restricted account is part of the final hardening.
 
----
+Fourth, files are kept in separate folders by company, project, and document. Downloads use temporary links that expire, and there is no public folder to stumble onto.
 
-## 5. How a single request flows (follow the pizza order)
+Fifth, the AI sees only one project at a time. Its search is filtered to the current project before any results come back.
 
-This mirrors an Android app calling its API.
+And it is tested. Access tests between companies are part of the test suite, and no new feature ships without passing them. The checks in the application, the guardrails in the database, the separated files, and the limited AI search together ensure no data mix ups.
 
-```
-[Next.js browser]
-   │  1. POST /api/auth/login  { email, password }
-   ▼
-[NestJS API]
-   │  2. AuthService checks password (bcrypt hash compare)
-   │  3. Signs a JWT, returns { accessToken, refreshToken }
-   ▼
-[Browser stores token]
-   │  4. Later: GET /api/organizations  (Authorization: Bearer <token>)
-   ▼
-[NestJS API]
-   │  5. JwtStrategy verifies token → loads the user
-   │  6. Controller → Service → Prisma → PostgreSQL
-   ▼
-[Response JSON] → [UI renders]
-```
 
-**The guard** (like an Android interceptor) checks the token on protected routes before your controller code runs.
+4. How do you structure the database so it expands without redesign?
 
----
+The database is built from records that point at each other: companies own projects, projects own documents, documents own the pieces of text we search. Users, conversations, messages, and AI outputs all fit into the same structure.
 
-## 6. The AI part, explained without hype
+Each record uses a permanent unique ID. That means renaming something or moving it never breaks the links between records.
 
-This is the heart of the product. Here's the plain-English version.
+Every record that belongs to a company or project carries that company or project on it, even when it could be found by following links. That keeps filtering and the database guardrails simple, and it makes future splitting easier.
 
-### Step 1 — Extraction
-When a document is uploaded, we pull the **text** out of it:
-- PDF → text (and **OCR** if it's a scanned image)
-- Word → text
-- Excel → rows/values
-- Images → OCR text
+For fixed choices, such as roles, document status, or output type, we use a short approved list. Adding a new option is a small, safe change. For content whose shape changes often, such as AI-generated outputs, we store it in a flexible format so it can evolve without altering the database.
 
-### Step 2 — Chunking
-A whole document is too big for an LLM to look at each time. So we **cut it into small pieces** ("chunks"), like paragraphs or sections.
+Changes to the structure are versioned and reviewed, so every environment stays in step.
 
-### Step 3 — Embeddings
-Each chunk is turned into a **vector** — a long list of numbers that captures its *meaning*. Think of it as **GPS coordinates for meaning**: similar text lands close together.
-
-> Android analogy: it's like a feature vector from an ML model. You don't read the numbers; you just use distance to find "similar" things.
-
-### Step 4 — Store in pgvector
-The vectors are stored in Postgres (via pgvector) alongside the chunk text, with metadata like **which project** and **which document** they came from.
-
-### Step 5 — Retrieval (the "R" in RAG)
-When a user asks *"What risks are identified?"*:
-1. Convert the question into a vector too.
-2. Ask pgvector: **"Give me the chunks whose vectors are closest to this question's vector, but only from THIS project."**
-3. Take the top few matching chunks.
-
-### Step 6 — Generation (the "G" in RAG)
-Send the LLM a prompt roughly like:
-
-> *"Here are excerpts from the project's documents: [chunks]. Using ONLY these, answer the question. Cite the source document. If the answer isn't here, say so."*
-
-This pattern is called **RAG (Retrieval-Augmented Generation)**.
-
-```
-Question ─► embed ─► search project's chunks ─► top matches ─► LLM (with sources) ─► answer + citations
-```
-
-**Why this matters:** It's how we make the AI answer from **the client's own documents only**, instead of making things up from general internet knowledge. And every answer can point back to the exact document — building trust.
-
-### Step 7 — Generated outputs
-For things like a **Project Summary**, **WBS**, or **Risk Register**, we run a similar retrieve-then-generate prompt asking the LLM to produce a structured draft. Crucially, these are **editable drafts**, saved in the database — the human is always in control.
-
----
-
-## 7. Multi-tenancy: many companies, one app
-
-The platform is **multi-tenant**: many organizations use the same running system, and **they must never see each other's data**.
-
-Two layers of protection:
-
-1. **Membership checks in code** — every time you touch a project, the service verifies your user is a member of that organization with the right role (`OWNER`, `ADMIN`, `MEMBER`, `VIEWER`).
-2. **Row-Level Security (RLS) in Postgres** — a database-level rule that says, essentially, *"rows tagged with organization X are only visible when the current request is acting for organization X."* Even if a bug let a query slip through, the database refuses to return other tenants' rows.
-
-> Android analogy: it's like **Firebase security rules**, but enforced *inside the database itself*, on every row.
-
-The app sets the current tenant at the start of each request/transaction (that's what `PrismaService.withTenant()` does), and RLS filters everything automatically.
-
----
-
-## 8. The data model (the tables)
-
-Here's the relational shape (Prisma models → Postgres tables):
-
-```
-User ─────< Membership >───── Organization
-                                  │
-                                  └──< Project ──┬──< Document ──< DocumentChunk (embedding)
-                                                 ├──< Conversation ──< Message
-                                                 └──< AiOutput
-```
-
-| Table | What it holds |
-|---|---|
-| **users** | Account: email, hashed password, name, verified flag |
-| **organizations** | A company/team (tenant) |
-| **memberships** | Join table: which user belongs to which org, with a **role** |
-| **projects** | A workspace belonging to an org (active/archived) |
-| **documents** | Uploaded files: filename, type, size, storage key, processing status |
-| **document_chunks** | Pieces of extracted text + their **vector embedding** |
-| **conversations / messages** | Chat threads and each Q&A turn (with citations) |
-| **ai_outputs** | Saved generated drafts (summary, WBS, registers) |
-
-Relations use `onDelete: Cascade` — delete an organization and its projects/documents go with it (like Room's foreign-key cascade).
-
----
-
-## 9. The code layout (where things live)
-
-```
-/
-├── package.json            # root: npm workspaces + shared scripts
-├── docker-compose.yml      # runs Postgres+pgvector, Redis, MinIO locally
-├── .env.example            # copy to .env; secrets & config live here
-├── .github/workflows/ci.yml# runs typecheck/lint/test/build on every PR
-│
-├── apps/
-│   ├── api/                # THE BACKEND (NestJS)
-│   │   ├── prisma/
-│   │   │   ├── schema.prisma      # all tables defined here
-│   │   │   └── rls.policies.sql   # tenant isolation rules
-│   │   └── src/
-│   │       ├── main.ts            # app bootstrap (CORS, validation, port)
-│   │       ├── app.module.ts      # wires all modules together
-│   │       ├── prisma/            # database client + withTenant() helper
-│   │       ├── auth/              # register/login/refresh/me, JWT, guards
-│   │       ├── users/             # user lookups + creation
-│   │       └── organizations/     # orgs, members, roles, tenancy checks
-│   │
-│   └── web/                # THE FRONTEND (Next.js)
-│       ├── app/
-│       │   ├── layout.tsx         # root HTML shell
-│       │   ├── page.tsx           # dashboard placeholder
-│       │   └── globals.css        # Tailwind entry
-│       └── lib/api.ts             # helper to call the backend
-│
-└── packages/
-    └── shared/             # TS types shared between web and api
-```
-
-**A module in NestJS** (e.g. `auth/`) typically has:
-- `*.module.ts` — declares what the module provides
-- `*.controller.ts` — handles HTTP routes (like a Retrofit service definition, but server-side)
-- `*.service.ts` — the actual logic (like your Repository/UseCase)
-- `dto/` — Data Transfer Objects: classes describing valid request bodies (validation like Android form validation)
-
----
-
-## 10. What's built so far vs. what's next
-
-**Already scaffolded and passing build/tests:**
-- Monorepo, CI, docker-compose, env template
-- Database schema (all the tables above)
-- Auth: register, login, refresh, `me` (bcrypt + JWT)
-- Organizations: create, list, list members, role-checked tenancy
-- **Projects: create/edit/archive/restore, project members, workspace isolation (tested)**
-- **Documents: presigned upload/download, categories, status lifecycle, delete (local storage driver; S3 driver via config)**
-- Prisma service with the `withTenant()` RLS helper
-- Next.js dashboard shell + API helper
-- Health endpoint for smoke-testing
-
-**Next milestones (the actual features):**
-1. **Ingestion pipeline** — background worker: extract → chunk → embed → store
-2. **AI Assistant** — RAG Q&A with citations
-3. **AI Outputs** — editable generated registers
-4. **Dashboard** — real data, not placeholders
-5. **Hardening** — tests, security review, docs, deploy
-
----
-
-## 11. How to run it locally
-
-The database is a **free cloud Postgres (Neon)** with pgvector, so you do **not** need Docker for it. The backend reads its env from **`apps/api/.env`** (that's the backend's working directory).
-
-```bash
-# 1. Install dependencies (from repo root)
-npm install
-
-# 2. Environment (already created for this project)
-#    apps/api/.env holds DATABASE_URL (Neon), JWT secrets, etc.
-#    On a fresh machine: copy .env.example -> apps/api/.env and fill it in.
-
-# 3. Enable pgvector + create the tables (one-time)
-#    (run from apps/api)
-npm run prisma:migrate
-
-# 4. Start the backend  → http://localhost:4000/api/health
-npm run dev:api
-
-# 5. Start the frontend → http://localhost:3000   (in another terminal)
-npm run dev:web
-```
-
-**Try the API quickly:**
-```bash
-curl -X POST http://localhost:4000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"email":"me@example.com","password":"password123","fullName":"Me"}'
-```
-You'll get back `{ accessToken, refreshToken }`. Use the token as `Authorization: Bearer <accessToken>` on protected routes like `GET /api/organizations`.
-
-> Note: Postgres is cloud-hosted (Neon), so Docker is not required for the database. Docker/WSL is only relevant if you later want Redis and MinIO locally — and it's currently blocked on this machine by a broken Hyper-V component on the Windows Insider build. Redis isn't needed yet; file storage for Stage 3 will use a free S3-compatible host (e.g. Cloudflare R2).
-
----
-
-## 12. Gotchas worth knowing early
-
-- **Never commit `.env`** — it holds secrets. Only `.env.example` is committed.
-- **Tenant isolation is a security requirement, not a nice-to-have.** Every new feature that reads/writes data must respect `orgId`.
-- **RLS needs a dedicated DB role.** Table owners bypass RLS by default; this is a "defense in depth" layer to wire up properly (see `rls.policies.sql`).
-- **AI is fallible.** The design principle is *"answer only from documents, always cite, say 'not found' when unsure."* Treat all AI output as **editable drafts**.
-- **Slow work goes to the queue.** Never block an HTTP request on OCR/embedding; it belongs in a background worker.
-- **Costs scale with usage.** LLM calls and embedding cost money — expect usage limits and monitoring.
-
----
-
-## 13. Mini glossary
-
-| Term | Plain meaning |
-|---|---|
-| **MVP** | Minimum Viable Product — the smallest useful version |
-| **Tenant** | One customer organization sharing the platform |
-| **RAG** | Retrieval-Augmented Generation — give the LLM the relevant document excerpts before it answers |
-| **Embedding / vector** | Numbers representing meaning; used to find similar text |
-| **Chunk** | A small slice of a document used for search |
-| **LLM** | Large Language Model (the "AI") |
-| **ORM** | Object-Relational Mapper — type-safe database access (Prisma ≈ Room) |
-| **JWT** | Signed token proving who you are |
-| **RLS** | Row-Level Security — database rules that hide other tenants' rows |
-| **Presigned URL** | A temporary, signed upload/download link for object storage |
-| **Monorepo** | One repository holding multiple apps/packages |
-| **Modular monolith** | One deployable backend organized into clean modules (not microservices yet) |
-| **DTO** | Data Transfer Object — the validated shape of a request body |
-
----
-
-*If you remember only one thing: **the frontend talks to the backend over HTTP; the backend stores structured data in Postgres and files in object storage; and the AI answers questions by first finding the relevant chunks of the project's own documents, then answering with citations.***
+Growth mostly means adding new tables, not rebuilding existing ones. Future areas such as cost, resources, claims, or earned value can all point at the same company and project records without touching what's already there. If a table grows very large, it can be split by company or by date. Enterprise customers who require it can be moved to their own database with the same records. I'd also add audit and usage records early, because adding them later is far more expensive than planning for them now. And I'd store each company's language preference from day one, so adding other languages later is a small change rather than a large one.
+
+
+5. How do you handle storage for projects with thousands of files, drawings, photos, videos, and reports?
+
+Files go into cloud storage built for files. The database holds only the details: name, type, size, category, location, version, status, and who uploaded it.
+
+Uploads go straight from the user's browser to storage using a temporary permission link. Large files never pass through the application itself, so upload capacity grows with storage rather than with the number of servers.
+
+Files are kept in ordered folders by company, project, document, and version. That makes exporting or deleting one company's files straightforward.
+
+When an upload finishes, the system reads the document in the background: it pulls out the text, reads scanned pages where needed, splits the text into searchable pieces, and indexes them. The screen shows the status as it moves from waiting, to uploaded, to processing, to ready, or to failed.
+
+For very large files, the upload is split into parts. Drawings and photos can get smaller preview images. Videos are streamed through temporary links rather than through the application, and transcripts can feed the same reading process once that module is added.
+
+Day-to-day order comes from categories, per-project libraries, search, and filters. Document versioning and tagging are planned additions. Folders and collections can be added later without changing how files are stored.
+
+Cost stays predictable through retention rules, cheaper storage for old drawings, and usage limits per company.
+
+One honest limit today: the demo accepts PDF, Word (.docx), Excel (.xlsx), text, and images. Older `.doc` and `.xls` files, and scanned pages that need text recognition, are rejected with a clear message for now. Those are the next formats to add.
+
+
+6. How would you integrate AI, which models would you recommend, and how do you keep data secure?
+
+The product never talks to an AI provider directly. It talks to a small internal layer that can point at whichever provider we choose. The demo already uses OpenAI when a key is configured, and falls back to a simple offline mode so the system and its tests still run without one.
+
+For the main AI model, I'd recommend a current GPT-4.1 or GPT-4o class model through Microsoft's Azure OpenAI when privacy and regional hosting matter. Anthropic's Claude is a strong alternative for long documents. For the "search by meaning" step, OpenAI's small embedding model is the cost-effective default, with the larger version when quality matters more. Which model runs is a setting, not a code change.
+
+The AI doesn't learn from your documents. Instead, when someone asks a question, the system finds the most relevant passages in that project's documents and gives them to the model with one instruction: answer only from these passages, cite them, and say "not found in the documents" if the answer isn't there. That's exactly what the demo does, with numbered citations pointing back to the source.
+
+On privacy, I'd agree in writing that client data is never used to train models, and use providers that offer no-retention options. Data is hosted in the client's region, traffic stays on private connections, and everything is encrypted in transit and at rest. Each search is limited to one company. Sensitive details can be hidden before anything reaches the model, access follows a person's role, and questions and answers are logged for review.
+
+Cost and quality need active management. That means usage limits per company, cached answers where sensible, cheaper models for routine work, and a fixed set of test questions to check quality before and after any change. That test set is how we know a change actually helped.
+
+
+7. How does AI keep project context and conversations without mixing organizations?
+
+This is already answered in no.3
+
+There is no shared memory that spans projects. Each answer is assembled fresh from one project's documents, and the search is filtered to that project before anything is returned. Because a project belongs to exactly one company, the material the AI sees can only come from that company.
+
+Every indexed piece of text carries its company, project, and source document. Re-reading or deleting a document only affects that one project.
+
+Conversations are saved with the company, project, and user they belong to. Before a follow-up question is added, the system checks that the person owns the conversation and still belongs to the project. In the demo, conversations are private to each user. Shared team threads would be a natural later addition, using the same rules.
+
+Generated outputs belong to a project, not to the system as a whole, and each one keeps a record of the sources it came from. Nothing is learned across projects.
+
+If we later add company-wide memory, for example shared terms, templates, or standards, it would be a separately stored and separately controlled area tied to that company. It would never be pulled from another customer's information.
+
+
+8. How would you handle logins, permissions, audit logs, backups, and the rest of security?
+
+Logins: People sign in with email and a password, and passwords are stored scrambled, never as readable text. Email verification and password reset use secure links that expire. A person's session is carried in a protected cookie that website scripts cannot read, and sessions are renewed in the background. Two-factor login and single sign-on can be added for larger clients without changing how the product works.
+
+Permissions: Access follows a role e.g owner, admin, member, or viewer. The rule is deny by default. Every action checks who is asking and whether they belong to the company and project. Viewers can read but not change anything. Managing a project, archiving it, or changing its team requires an admin or owner. The demo already enforces these rules. Project membership is narrower than company membership, which is what gives each project its own private workspace.
+
+Audit logs: A permanent, unchangeable record of anything sensitive: sign-ins, invitations, role changes, uploads, downloads, deletions, AI questions, and edits to generated outputs. Each entry records who did it, for which company, on what, and when. This is planned for the final phase, and the data model is built to support it from the start.
+
+Backups: The database gets automatic daily backups and the ability to restore to a specific moment, with occasional practice restores to prove it works. File storage keeps versions and follows retention rules, and download links stay short-lived. Passwords for system access are rotated on a documented schedule.
+
+Platform protection: The demo already includes standard browser protections, a strict list of allowed websites, input checking, and limits on how often someone can try to sign in. Before launch we'd add encrypted connections everywhere, encrypted storage, the smallest possible cloud permissions, and a secure place for secrets. We'd also review dependencies regularly, run a security review, and schedule independent penetration testing.
+
+
+9. What development phases would you recommend, and what goes in the first version?
+
+The first phase is roughly twelve to sixteen weeks, with a checkpoint at the end of each stage.
+
+1. Discovery and design. Agree on requirements, system design, the data model, screen direction, and the main security concerns.
+2. Foundations. Sign-up and login, email verification and reset, companies, roles, and separation between companies.
+3. Projects. Create, edit, archive, manage members, and keep each project's workspace separate.
+4. Documents. Upload, storage, categories, and a clear status for each file.
+5. Document reading. Pull out text, read scanned pages where needed, split it up, and build a searchable knowledge base for each project.
+6. AI assistant. Answer questions using only that project's documents, with citations and saved conversations.
+7. AI outputs. Editable drafts of a project summary, a task breakdown, and activity, milestone, and risk registers.
+8. Dashboard and polish. An overview, recent uploads, processing status, generated outputs, and recent conversations.
+9. Hardening and delivery. Security review, test suite, automatic deployment, documentation, and handover.
+
+The first version includes all of the above, in English, at an agreed pilot size, with those five output types.
+
+Everything else is planned for but not built yet: Primavera P6 and Microsoft Project, BIM, cost, procurement, resources, progress, earned value, quality, safety, change, claims, mobile apps, enterprise reporting, and other languages. Later phases add those as new sections against the same foundations, starting with whatever clients ask for first, usually P6 or Microsoft Project import, then cost or earned value.
+
+
+## 10. What technical risks do you see, and how would you handle them?
+
+AI gives a wrong or made-up answer: Answer only from project documents, always cite the source, say "not found" when the answer isn't there, and test against a fixed set of known questions before every change.
+
+Messy scanned documents: Add text recognition for scans, show when a document was hard to read, and prioritize the file types real pilot projects use. 
+
+AI costs run higher than expected: Set usage limits per company, cache repeated answers, use cheaper models for simple work, and show cost in a dashboard.
+
+Large documents feel slow: Do the heavy reading in the background, show progress, and use a proper job queue instead of doing it during the request.
+
+Storage grows faster than planned: Use cloud storage with fast delivery, split large uploads, create previews, apply retention rules, and keep only details in the database.
+
+Privacy or data-location concerns: Host in the client's region, agree that data is never used for training, hide sensitive fields, encrypt everything, and give people only the access they need.
+
+Dependence on one AI or storage provider: Keep both behind a simple switch so they can be replaced through settings.
+
+The project grows beyond the agreed scope: Agree written acceptance criteria for each stage and handle changes through a formal request process.
+
+The database becomes hard to change: Version every change, store company and project on each record, use flexible storage for AI output, and add new areas as separate tables.
+
+Problems go unnoticed in production: Use logs, error reports, alerts, audit trails, and regular backup-and-restore practice from day one.
+
+
+## 11. What should we decide now to avoid expensive changes later?
+
+1. Agree on how companies are separated now. One shared database, with every record tagged by company and project plus database guardrails, is right for the first version. It leaves room for larger clients to have their own database later without changing the design.
+2. Treat the API as the product's front door: this ensures the mobile app or the client's own system never needs a second backend.
+3. Keep the AI provider behind a switch: The demo already does this. It stops a choice of AI vendor from becoming a permanent design decision.
+4. Keep document reading separate from the main request. Slow work belongs in the background, even while it runs inside the same application today.
+5. Use cloud file storage from the start. Files should never pass through the application itself. Letting users upload directly keeps cost and growth manageable at thousands of files.
+6. Build audit logs, usage tracking, and cost reporting early. They are security and business necessities and would be painful to add later.
+7. Choose a few outputs and make them excellent. A summary, a risk register, and milestones deliver the most value. Citations and editability matter more than adding more output types.
+8. Keep the interface in English for now, but store language settings from day one. That makes other languages a small addition later rather than a large one.
+9. Keep the same visual system and building blocks. A consistent design saves a costly screen-by-screen rebuild as new areas are added.
+10. Build the quality test set before using AI at scale.** It is the only reliable way to know whether a change made answers better or worse.
+11. Don't split into many small services too early. Move document reading or AI out first, and only add additional services when traffic or team size actually calls for it.
